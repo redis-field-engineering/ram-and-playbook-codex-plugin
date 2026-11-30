@@ -44,7 +44,7 @@ must be a human-readable source-relative heading, slide, paragraph, or transcrip
 Return only JSON with this exact envelope. Every record has exactly nine attributes: the seven
 top-level fields shown, record_kind, and one `details` object holding the other 18 attributes.
 Never put a details key at the top level or a top-level key inside details:
-{"records":[{"text":"concise source-grounded observation","attributes":{
+{"records":[{"text":"concise source-grounded observation","source_quote":"exact passage copied from the document","attributes":{
 "schema_version":"organizational-state-v3","record_kind":"observation","state_kind":"action_item",
 "lifecycle_status":"open","project_id":"project-ami-es2002","meeting_id":"",
 "accountable_entity_id":"","conflict_status":"","details":{
@@ -57,3 +57,5 @@ Never put a details key at the top level or a top-level key inside details:
 Always set record_kind to observation and conflict_status to an empty string. Use empty strings
 or empty lists for optional fields. Never manufacture values. If no qualifying state is present,
 return {"records":[]}.
+Every record must also include source_quote: a short, exact, contiguous quote copied from the
+document that states the observation. Never paraphrase it or join separate passages.
