@@ -1,0 +1,6 @@
+{
+  "name": "organizational-state-documents",
+  "memoryType": "organizational_state",
+  "source": "DOCUMENTS",
+  "strategy": "CUSTOM"
+}

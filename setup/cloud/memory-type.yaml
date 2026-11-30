@@ -1,0 +1,33 @@
+# The demo's one custom memory type, for `iris agent-memory memory-types create`.
+# No prompt, so the type is "Not used for session extraction" (README Step 4).
+# Fields cannot be changed after the type is created.
+name: organizational_state
+description: "Organizational-state observations and current-state projections for management review."
+fields:
+  - name: schema_version
+    type: str
+    description: "Record contract version, such as organizational-state-v3."
+  - name: state_kind
+    type: str
+    description: "One of: action_item, decision, risk, issue, dependency, approval, conflict."
+  - name: lifecycle_status
+    type: str
+    description: "Lifecycle state, such as open, in_progress, decided, or completed."
+  - name: project_id
+    type: str
+    description: "Canonical project ID, such as project-ami-es2002."
+  - name: meeting_id
+    type: str
+    description: "Canonical meeting ID, or empty."
+  - name: accountable_entity_id
+    type: str
+    description: "Canonical ID of the accountable person, or empty."
+  - name: conflict_status
+    type: str
+    description: "Projections only: conflict state. Empty on observations."
+  - name: record_kind
+    type: str
+    description: "observation for extracted or promoted evidence; projection for current state."
+  - name: details
+    type: object
+    description: "Every other attribute as one JSON object, with the exact keys listed in the extraction prompt."

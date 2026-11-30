@@ -69,6 +69,15 @@ def _processing_state(payload: dict[str, Any]) -> Any:
     return _value(payload, "processingState", "processing_state", "processing", "status", "state")
 
 
+def _processing_error(payload: dict[str, Any]) -> str:
+    """MemoryETL's own reason for a failed ingestion, such as a rejected source_quote."""
+
+    ingestion = payload.get("ingestion")
+    status = (ingestion if isinstance(ingestion, dict) else payload).get("status")
+    error = status.get("error") if isinstance(status, dict) else None
+    return error[:300] if isinstance(error, str) else ""
+
+
 def _output_items(payload: dict[str, Any]) -> Any:
     for container_name in ("ingestion", "outputs"):
         container = payload.get(container_name)
@@ -134,8 +143,10 @@ def ingest_documents(
             if normalized in {"succeeded", "completed", "success"}:
                 break
             if normalized in {"failed", "partial", "cancelled", "canceled"}:
+                reason = _processing_error(status)
                 raise MemoryETLError(
                     f"MemoryETL did not complete successfully for {document.document_id}"
+                    + (f": {reason}" if reason else "")
                 )
             if normalized not in {"accepted", "pending", "queued", "running", "processing"}:
                 raise MemoryETLError("RAM returned an unknown document-ingestion state")

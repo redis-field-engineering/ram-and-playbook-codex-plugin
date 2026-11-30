@@ -180,6 +180,28 @@ class ContextPipelineTests(unittest.TestCase):
                 rehydration_id="contains spaces",
             )
 
+    def test_failed_ingestion_reports_memory_etl_reason(self):
+        class FailedMemoryETL(FakeMemoryETL):
+            def get_document_ingestion(self, ingestion_id, timeout_ms=None):
+                return {"ingestion": {"status": {
+                    "processing": "FAILED",
+                    "error": "extractor source_quote is invalid or does not match the source",
+                }}}
+
+        with self.assertRaisesRegex(MemoryETLError, "source_quote is invalid"):
+            ingest_documents(
+                FailedMemoryETL(),
+                ingestion_documents(self.bundle),
+                owner_id="orion-project-office",
+                extractor_id="organizational-state-documents",
+                sleep=lambda _: None,
+            )
+
+    def test_extraction_prompts_ask_for_source_quote(self):
+        # MemoryETL rejects every record without an exact source_quote (since 2026-10-30).
+        for name in ("extraction-prompt.txt", "extraction-prompt-compact.txt"):
+            self.assertIn('"source_quote":', (BUNDLE_ROOT / name).read_text(encoding="utf-8"))
+
     def test_current_nested_memory_etl_contract_is_supported(self):
         ram = CurrentContractMemoryETL()
 

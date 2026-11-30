@@ -16,6 +16,10 @@ This guide takes you from an empty Redis Cloud account to a working demo in
 about 45 minutes. You will create two services in the Redis Cloud console, run
 one setup command, and install the plugin in ChatGPT.
 
+**Faster with a coding agent:** open this folder in Codex (or any agent that
+reads `.agents/skills/`) and ask it to "use the set-up-demo skill". You still
+do the console steps, but the agent publishes the Skill and runs setup for you.
+
 Developers who want to know how it works should read
 [docs/how-it-works.md](docs/how-it-works.md) and [AGENTS.md](AGENTS.md).
 
@@ -521,6 +525,24 @@ reaches the shared team memory unless ChatGPT shows you the exact update and
 you confirm it. Your participant name labels your contributions but is not a
 login; access is controlled by your keys. Details are in
 [SECURITY.md](SECURITY.md).
+
+## Faster setup: CLI, SDK and agents
+
+Every console step in Parts 2 and 3 has an `iris` CLI command. The CLI is
+already installed in this project's `.venv`. On Redis Cloud it signs in with a
+Redis Cloud API key pair, so the only console step left is creating that pair
+under **Access Management → API Keys**.
+
+- [docs/console-to-cli.md](docs/console-to-cli.md): every console click and
+  the CLI command that replaces it.
+- [docs/demo_script_cloud.md](docs/demo_script_cloud.md): Parts 2 and 3 as
+  commands, one per block.
+- `.agents/skills/set-up-demo`: hands those commands to a coding agent. Open
+  this folder in Codex and ask it to "use the set-up-demo skill".
+
+The commands create the store, the memory type, the extractor, the Playbook
+and the keys, publish the Skill, write the settings, load the documents, and
+check every hop.
 
 ## More documentation
 
