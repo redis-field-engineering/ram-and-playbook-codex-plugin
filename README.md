@@ -528,19 +528,21 @@ login; access is controlled by your keys. Details are in
 
 ## Faster setup: CLI, SDK and agents
 
-Most of Part 2 is console clicks, and many of them have an `iris` CLI command
-or a Python SDK call. Both are already installed in this project's `.venv`.
+Every console step in Parts 2 and 3 has an `iris` CLI command. The CLI is
+already installed in this project's `.venv`. On Redis Cloud it signs in with a
+Redis Cloud API key pair, so the only console step left is creating that pair
+under **Access Management → API Keys**.
 
-- [docs/console-to-cli.md](docs/console-to-cli.md): every console click, its
-  CLI command and SDK call, and whether it works on Redis Cloud today.
-- [docs/demo_script_cloud.md](docs/demo_script_cloud.md): this guide as
+- [docs/console-to-cli.md](docs/console-to-cli.md): every console click and
+  the CLI command that replaces it.
+- [docs/demo_script_cloud.md](docs/demo_script_cloud.md): Parts 2 and 3 as
   commands, one per block.
 - `.agents/skills/set-up-demo`: hands those commands to a coding agent. Open
   this folder in Codex and ask it to "use the set-up-demo skill".
 
-The commands handle packaging, uploading and publishing the Skill, the setup
-prompts, loading the documents, and every check. A few steps are still console
-only: the store, the memory type, the extractor, the Playbook and the keys.
+The commands create the store, the memory type, the extractor, the Playbook
+and the keys, publish the Skill, write the settings, load the documents, and
+check every hop.
 
 ## More documentation
 

@@ -1,29 +1,24 @@
 # Real Reaction demo on Redis Cloud: the fast path with the `iris` CLI
 
-This script covers the same setup as README Parts 2 and 3, but most clicks
-are replaced with `iris` commands. Only five things stay in the console:
-creating the store, the memory type, the extractor, the Playbook, and two keys.
-The CLI does everything else: packaging, upload, publish, checks, loading the
-documents, installing the plugin, and inspecting the result.
-
-**Status (2026-11-16):** every command was checked on redis-iris 1.1.0. The
-offline steps ran: install, pipeline check, Skill validate, the Cloud refusals
-and `service env`. The steps that need keys (3 to 6) have not yet run against
-a live Redis Cloud service. Every block after step 1 can run unattended,
-chained in a script or handed to an agent (the `set-up-demo` skill).
+This script covers the same setup as README Parts 2 and 3. The console is used
+once, to create a Redis Cloud API key pair. The `iris` CLI (redis-iris 1.3.0)
+does everything else: the store, the memory type with its nine fields, the
+extractor, the Playbook, the keys, publishing the Skill, the settings file and
+every check. `setup_demo.py --yes` then loads the documents and installs the
+plugin.
 
 | Step | README (console) | This script |
 |---|---|---|
-| Install | Python check, clone | step 0, plus the `iris` CLI from the repo's own `.venv` |
-| Store, memory type, extractor, Playbook | console | console, step 1 (control plane: no Cloud CLI sign-in yet) |
-| Keys | three key dialogs, one needing "Customize in the full page" | **two** keys in Access & Identity, step 1e |
-| Package, upload, intents, filter JSON, publish | Step 7, about a dozen clicks | step 4: `iris agent-playbooks skills push --publish all` |
-| Type seven values into setup prompts | Step 9 | pasted once into `editor.env`; `setup_demo.py --yes` reads it |
-| Check it worked | open the service, Registry and Memory Inspector tabs | steps 3 and 6: `iris ... health`, `skills versions`, `discover`, `memories search` |
+| Keys for setup | none | step 1: one API key pair, in **Access Management → API Keys** |
+| Store, memory type (9 fields), extractor | Steps 3–5, about 40 clicks and pastes | step 3: three `iris agent-memory` commands |
+| Playbook, read-only key, publish key | Steps 7.2–7.4 and 8, including "Customize in the full page" | step 4: two `iris agent-playbooks` commands |
+| Package, upload, intents, filter JSON, publish | Step 7, about a dozen clicks | step 5: `iris agent-playbooks skills push --publish all` |
+| Type seven values into setup prompts | Step 9 | the CLI writes `editor.env`; `setup_demo.py --yes` reads it |
+| Check it worked | open the service, Registry and Memory Inspector tabs | steps 6–7: `service check`, `skills versions`, `discover` |
 
-**One terminal, T1**, in `~/ram-and-playbook-codex-plugin`, plus the console in
-your browser. Each block is one command. Run it, read the output, then run the
-next.
+**One terminal, T1**, plus the console in a browser for step 1. Each block is
+one command. Run it, read the output, then run the next. The same steps, for a
+coding agent, are in `.agents/skills/set-up-demo`.
 
 [console-to-cli.md](console-to-cli.md) has the full list of console clicks and
 their commands.
@@ -51,8 +46,7 @@ unset -m 'IRIS_*'
 env | grep -c '^IRIS_'        # 0
 ```
 
-Create the project's private Python environment. It includes the `iris` CLI,
-pinned in the plugin's requirements:
+Create the project's private Python environment. It includes the `iris` CLI:
 
 ```sh
 python3 -m venv .venv
@@ -63,327 +57,226 @@ python3 -m venv .venv
 ```
 
 ```sh
-export PATH="$PWD/.venv/bin:$PATH"
+.venv/bin/iris --version      # 1.3.0 or later
 ```
 
 ```sh
-iris --version                # iris, version 1.1.0
+.venv/bin/python scripts/validate_context_pipeline.py
 ```
 
-Point the CLI at this repo's `iris.toml`. It holds a single line,
-`kind = "cloud"`:
+## 1. Create the API key pair (console)
+
+**T1.** Make the settings folder and the key file, with empty values:
 
 ```sh
-export IRIS_CONFIG="$PWD/iris.toml"
-```
-
-Prove the checked-in context model before touching any service:
-
-```sh
-python scripts/validate_context_pipeline.py
-```
-
-## 1. Console: five things only the console can create
-
-Create the two settings files first. You paste each console value into them
-as you go. Both files are private (`0600`):
-
-```sh
-mkdir -p -m 700 ~/.config/redis-shared-memory
+mkdir -p ~/.config/redis-shared-memory && chmod 700 ~/.config/redis-shared-memory
 ```
 
 ```sh
-(umask 077; touch ~/.config/redis-shared-memory/editor.env ~/.config/redis-shared-memory/publisher.env)
+(umask 077; printf 'IRIS_CONFIG=%s/iris.toml\nREDIS_CLOUD_API_KEY=\nREDIS_CLOUD_API_SECRET=\n' "$PWD" > ~/.config/redis-shared-memory/cloud.env)
+```
+
+**Browser.** In the [Redis Cloud console](https://cloud.redis.io/), open
+**Access Management → API Keys**:
+
+1. If the tab shows **Enable API**, select it.
+2. Copy the **API account key** into `REDIS_CLOUD_API_KEY` in
+   `~/.config/redis-shared-memory/cloud.env`.
+3. Under **User keys**, select **Add**, name it `real-reaction-setup`, pick a
+   user whose role can create Iris services, and copy the key into
+   `REDIS_CLOUD_API_SECRET`. It is shown only once.
+
+**T1.** Check that both keys are there without printing them:
+
+```sh
+grep -cE '^REDIS_CLOUD_API_(KEY|SECRET)=[^[:space:]]{8,}$' ~/.config/redis-shared-memory/cloud.env     # 2
+```
+
+Load the pair into this shell. It stays out of the plugin's settings:
+
+```sh
+set -a; . ~/.config/redis-shared-memory/cloud.env; set +a
 ```
 
 ```sh
-open -e ~/.config/redis-shared-memory/editor.env
+.venv/bin/iris agent-memory service list
 ```
 
-Paste this into `editor.env`. You fill in the empty values during 1a to 1e:
-
-```text
-# MemoryETL extractor used by scripts/setup_demo.py: ex_
-IRIS_AGENT_MEMORY_URL=
-IRIS_AGENT_MEMORY_STORE_ID=
-IRIS_AGENT_MEMORY_API_KEY=
-IRIS_AGENT_PLAYBOOKS_URL=
-IRIS_AGENT_PLAYBOOKS_PLAYBOOK_ID=
-IRIS_AGENT_PLAYBOOKS_API_KEY=
-RAM_PARTICIPANT=andrew
-```
-
-Pick `andrew`, `craig`, `david` or `laura`; each has demo work assigned. Keep
-the extractor line as a comment: the plugin rejects settings it doesn't use.
+## 2. Pick the database
 
 ```sh
-open -e ~/.config/redis-shared-memory/publisher.env
+.venv/bin/iris agent-memory databases list
 ```
 
-Paste this into `publisher.env`. Only the Skill publish in step 4 uses it:
-
-```text
-IRIS_AGENT_PLAYBOOKS_URL=
-IRIS_AGENT_PLAYBOOKS_PLAYBOOK_ID=
-IRIS_AGENT_PLAYBOOKS_CONTENT_API_KEY=
-```
-
-To see what the console must do, ask the CLI:
+Use the first database that can hold the services:
 
 ```sh
-iris agent-memory service create --name real-reaction-demo
-```
-
-It refuses, and prints the console steps. On Cloud the console owns stores,
-Playbooks and keys until the CLI's Cloud sign-in ships, and the CLI says so
-instead of failing halfway.
-
-Open https://cloud.redis.io, then **Iris** in the left-hand menu.
-
-### 1a. Agent Memory store
-
-**Agent Memory → Create Agent Memory service.** Name:
-
-```text
-real-reaction-demo
-```
-
-Keep **Free Redis database** and select **Create**. In the **Connect** dialog,
-copy the **Endpoint** (base URL only, nothing after `.redis.io`) into
-`IRIS_AGENT_MEMORY_URL` and the **Store ID** into
-`IRIS_AGENT_MEMORY_STORE_ID`. Then select **Skip for now**.
-
-### 1b. The memory type
-
-**Configuration → Edit → Add type.** Enter the name `organizational_state` and
-switch **Use for session extraction** off. Then add the nine fields from README
-Step 4's table and **Save**. Fields can't be edited after saving.
-
-This is the slowest step. The CLI can create the type
-(`service create --from service.yaml`), but only when it creates the store,
-only once Cloud sign-in ships, and without the field descriptions this demo
-relies on. See the gaps in [console-to-cli.md](console-to-cli.md).
-
-### 1c. The extractor
-
-**T1.** Put the extraction prompt on the clipboard:
-
-```sh
-pbcopy < context-models/management-agenda/v1/extraction-prompt-compact.txt
-```
-
-**MemoryETL → New extractor.** Name:
-
-```text
-organizational-state-documents
-```
-
-Keep memory type `organizational_state` and leave **Destination namespace**
-empty. Switch on **Customize extraction prompt for documents**, paste with
-⌘ V, and select **Save**. Copy the `ex_…` value from the REST example onto the
-extractor comment line in `editor.env`.
-
-### 1d. The Playbook
-
-**Agent Playbooks → New Playbook.** Name:
-
-```text
-real-reaction-agenda
-```
-
-Keep the defaults and select **Create Playbook**. Copy the **Endpoint** into
-`IRIS_AGENT_PLAYBOOKS_URL` and the **Playbook ID** into
-`IRIS_AGENT_PLAYBOOKS_PLAYBOOK_ID`, **in both files**. Select **Skip for now**.
-
-**Skip everything else on this page:** no ZIP, no Upload Skill, no Publish.
-Step 4 does those.
-
-### 1e. Two keys in Access & Identity
-
-One key can carry a grant for each resource, so the plugin needs only one.
-That also replaces the "Customize in the full page" workaround.
-
-1. **Iris → Access & Identity → New API key.** Name:
-   ```text
-   real-reaction-runtime
-   ```
-   Under **Access**, tick the store `real-reaction-demo` with **read and
-   write**, and the Playbook `real-reaction-agenda` with **read**.
-   **Create key**, then paste it into **both** `IRIS_AGENT_MEMORY_API_KEY` and
-   `IRIS_AGENT_PLAYBOOKS_API_KEY` in `editor.env`.
-2. **New API key** again. Name:
-   ```text
-   real-reaction-publisher
-   ```
-   Tick the Playbook `real-reaction-agenda` with **full**. **Create key**, then
-   paste it into `IRIS_AGENT_PLAYBOOKS_CONTENT_API_KEY` in `publisher.env`.
-
-Each key is shown once. Save both files.
-
-## 2. Load the runtime settings
-
-**T1.** Load `editor.env` into this shell for the CLI:
-
-```sh
-set -a; source ~/.config/redis-shared-memory/editor.env; set +a
+export DB=$(.venv/bin/iris --json agent-memory databases list | python3 -c 'import json, sys; print(next(d["databaseId"] for d in json.load(sys.stdin)["items"] if d.get("eligible") and d.get("ready")))')
 ```
 
 ```sh
-env | grep -c '^IRIS_AGENT_'  # 6
+echo "$DB"
 ```
 
-## 3. Check the keys
+## 3. Agent Memory: store, memory type, extractor
 
-These commands replace opening each service page in the console.
-
-```sh
-iris agent-memory health
-```
-
-It exits 1 and names the problem if the URL, store ID or key is wrong.
+Create the store and its read/write agent key. The CLI writes the URL, store
+ID and key into `editor.env` without printing the key:
 
 ```sh
-iris agent-playbooks health
+.venv/bin/iris agent-memory service create --name real-reaction-demo --database-id "$DB" --write-env ~/.config/redis-shared-memory/editor.env
 ```
 
 ```sh
-iris agent-playbooks skills list        # empty: the key reads the Playbook
+export STORE=$(sed -n 's/^IRIS_AGENT_MEMORY_STORE_ID=//p' ~/.config/redis-shared-memory/editor.env)
 ```
 
-## 4. Publish the agenda Skill
-
-This replaces README Step 7's ZIP, Upload Skill, Optional settings and
-Publish. First verify every file against the manifest digests:
+Add the memory type: nine fields, each with its type and description, from
+the checked-in file. This replaces README Step 4's nine **Add field** rows:
 
 ```sh
-python scripts/package_skill.py
-```
-
-Stage the bundle. The CLI needs the folder to be named after the Skill:
-
-```sh
-rm -rf dist/skills && mkdir -p dist/skills
+cat setup/cloud/memory-type.yaml
 ```
 
 ```sh
-cp -R context-models/management-agenda/v1/playbook dist/skills/prepare-management-review-agenda
+.venv/bin/iris agent-memory memory-types create "$STORE" --from setup/cloud/memory-type.yaml
 ```
 
 ```sh
-rm dist/skills/prepare-management-review-agenda/manifest.json
+.venv/bin/iris agent-memory memory-types show "$STORE" organizational_state
 ```
 
-The alias, intents and filter attributes go in `.iris-playbook.json`, not in
-form fields:
+Create the document extractor with the checked-in prompt:
 
 ```sh
-python -c 'import json; m = json.load(open("context-models/management-agenda/v1/playbook/manifest.json")); json.dump({"intents": m["intents"], "attributes": m["attributes"]}, open("dist/skills/prepare-management-review-agenda/.iris-playbook.json", "w"), indent=2)'
+export EXTRACTOR=$(.venv/bin/iris agent-memory extractors create "$STORE" --from setup/cloud/extractor.json --prompt-file context-models/management-agenda/v1/extraction-prompt-compact.txt | tee /dev/stderr | grep -o 'ex_[0-9a-f]\{32\}')
 ```
 
+`setup_demo.py` reads the extractor ID from this comment line in `editor.env`:
+
 ```sh
-iris agent-playbooks skills validate dist/skills     # VALID ... resources=6
+printf '# MemoryETL extractor used by scripts/setup_demo.py: %s\n' "$EXTRACTOR" >> ~/.config/redis-shared-memory/editor.env
 ```
 
-Plan, then publish with the publisher key. `publisher.env` is loaded for that
-one command only:
+## 4. Playbook and its keys
+
+Create the Playbook with a read-only agent key, as README Step 8 asks:
 
 ```sh
-(set -a; source ~/.config/redis-shared-memory/publisher.env; iris agent-playbooks skills push dist/skills/prepare-management-review-agenda --dry-run)
-```
-
-```sh
-(set -a; source ~/.config/redis-shared-memory/publisher.env; iris agent-playbooks skills push dist/skills/prepare-management-review-agenda --publish all)
-```
-
-Back on the runtime key, check what the plugin will see:
-
-```sh
-iris agent-playbooks skills versions prepare-management-review-agenda
+.venv/bin/iris agent-playbooks service create --name real-reaction-agenda --database-id "$DB" --key-actions read --write-env ~/.config/redis-shared-memory/editor.env
 ```
 
 ```sh
-iris --json agent-playbooks discover "prepare management review agenda" --pin-key prepare-management-review-agenda
+export PB=$(sed -n 's/^IRIS_AGENT_PLAYBOOKS_PLAYBOOK_ID=//p' ~/.config/redis-shared-memory/editor.env)
 ```
 
-The first result is `prepare-management-review-agenda`, at the published
-version. You can delete the `real-reaction-publisher` key in the console now.
-Publish again only when the Skill changes.
-
-## 5. Load the documents and install the plugin
-
-Quit ChatGPT (⌘ Q). Setup installs the plugin into it.
+Mint a one-day content key, used only to publish the Skill:
 
 ```sh
-python scripts/setup_demo.py --yes
+.venv/bin/iris agent-playbooks service key "$PB" --role content --expires 1d --write ~/.config/redis-shared-memory/publisher.env
 ```
 
-`--yes` reads `editor.env` and stops, rather than prompting, if a value is
-missing. It checks both services, extracts the three demo documents (a few
-minutes), builds the current state, installs the plugin for this folder only,
-and trusts the folder. It is safe to re-run.
+## 5. Publish the agenda Skill
 
-## 6. See what loaded
-
-This replaces the console's Memory Inspector:
+Verify the digests and stage the bundle. The folder name must match the Skill
+name, and `.iris-playbook.json` carries the five intents and the filter
+attributes:
 
 ```sh
-iris agent-memory memories search "LCD decision" --owner "$RAM_PARTICIPANT" --shared real-reaction --limit 5
+python3 scripts/package_skill.py
 ```
 
-The LCD and talk-back decisions from the AMI documents, with their sources.
-
 ```sh
-iris agent-memory memories search "open action items" --owner "$RAM_PARTICIPANT" --shared real-reaction --limit 5
+rm -rf dist/skills && mkdir -p dist/skills && cp -R context-models/management-agenda/v1/playbook dist/skills/prepare-management-review-agenda && rm dist/skills/prepare-management-review-agenda/manifest.json
 ```
 
-Your participant's open action, which the guided tour completes.
-
-## 7. ChatGPT
-
-Open ChatGPT and follow **README Steps 10 and 11**: create the project on this
-folder, send "Check the Redis Shared Memory connection status", then review
-and allow the two hooks. Hook trust is each user's own decision, so no script
-does it. Then take the guided tour in **README Part 4**.
-
-After the tour's publish step (prompt 4), check the update from the shell:
-
 ```sh
-iris agent-memory memories search "trend-watching research completed" --owner "$RAM_PARTICIPANT" --shared real-reaction --limit 3
+python3 -c 'import json; m = json.load(open("context-models/management-agenda/v1/playbook/manifest.json")); json.dump({"intents": m["intents"], "attributes": m["attributes"]}, open("dist/skills/prepare-management-review-agenda/.iris-playbook.json", "w"), indent=2)'
 ```
 
-## Clean up
-
-Reset one participant's memories and sessions:
-
 ```sh
-iris agent-memory memories forget --owner "$RAM_PARTICIPANT" --yes
+.venv/bin/iris agent-playbooks skills validate dist/skills
 ```
 
-Reset the whole demo store, keeping the memory type and extractor (see
-DEMO_ENVIRONMENT_SETUP.md):
+Upload and publish with the content key, loaded for this command only:
 
 ```sh
-python scripts/reset_demo_ram.py
+(set -a; . ~/.config/redis-shared-memory/publisher.env; .venv/bin/iris agent-playbooks skills push dist/skills/prepare-management-review-agenda --publish all)
 ```
 
-Remove the plugin:
-
 ```sh
-python scripts/setup_demo.py --remove
+(set -a; . ~/.config/redis-shared-memory/publisher.env; .venv/bin/iris agent-playbooks skills versions prepare-management-review-agenda)
 ```
 
 ```sh
 rm ~/.config/redis-shared-memory/publisher.env
 ```
 
-Delete the keys, the store and the Playbook in the console. On Cloud,
-`service delete` refuses, like `service create`.
+## 6. Check every hop
 
-## Known
+```sh
+.venv/bin/iris agent-memory service check "$STORE" --env-file ~/.config/redis-shared-memory/editor.env
+```
 
-- **The memory type is still nine fields by hand.** The CLI can't set field
-  descriptions, and can only create types along with the store.
-- **No extractor command.** Step 1c stays in the console, even once Cloud
-  sign-in ships.
-- **Not yet run live end to end.** Steps 3 to 6 need a real Cloud service. If
-  a command behaves differently, record it in console-to-cli.md.
+```sh
+.venv/bin/iris agent-playbooks service check "$PB" --env-file ~/.config/redis-shared-memory/editor.env
+```
+
+## 7. Load the documents and install the plugin
+
+`--yes` reads every value from `editor.env`. It loads the three demo documents
+(a few minutes), builds the current state, installs the plugin and trusts this
+folder:
+
+```sh
+python3 scripts/setup_demo.py --yes
+```
+
+```sh
+(set -a; . ~/.config/redis-shared-memory/editor.env; .venv/bin/iris --json agent-playbooks discover "prepare management review agenda" --pin-key prepare-management-review-agenda)
+```
+
+Continue with README Step 10 in ChatGPT.
+
+## Removing the demo
+
+With `cloud.env` loaded and `STORE`/`PB` set as above. Deleting a service
+leaves its keys in the Identity Service, so list and revoke the demo's keys
+too:
+
+```sh
+.venv/bin/iris identity keys list --product agent-memory
+```
+
+```sh
+.venv/bin/iris identity keys list --product agent-playbooks
+```
+
+```sh
+.venv/bin/iris agent-memory service delete "$STORE" --yes
+```
+
+```sh
+.venv/bin/iris agent-playbooks service delete "$PB" --yes
+```
+
+Then delete the `real-reaction-setup` user key under **API Keys**, and
+`~/.config/redis-shared-memory/cloud.env`.
+
+## If loading the documents fails
+
+`setup_demo.py` prints MemoryETL's own reason after "did not complete
+successfully":
+
+- **"source_quote is invalid or does not match the source"**: the extractor's
+  prompt doesn't ask for `source_quote`. Agent Memory has required it on every
+  extracted record since 2026-10-30. Use this repository's current
+  `extraction-prompt-compact.txt`.
+- **A wrong extractor or prompt.** A failed ingestion keeps its claim on the
+  documents. On the same store, the same documents are then refused with a
+  409, even with a new extractor. Start step 3 again on a fresh store: delete
+  the store and revoke its key (see "Removing the demo"), then re-run step 3,
+  step 6 and step 7. The Playbook can stay.
+
+**Status (2026-11-30):** run end to end on Redis Cloud production with redis-iris
+1.3.0, up to the ChatGPT install: 26 records extracted, 23 current-state items.
